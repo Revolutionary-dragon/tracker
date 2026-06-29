@@ -371,10 +371,19 @@
         <input type="text" id="goal-name" placeholder="e.g. 30 hours Kaggle this month">
       </div>
     </div>
-    <div class="form-row single">
+    <div class="form-row">
       <div class="form-group">
         <label>Target (minutes)</label>
         <input type="number" id="goal-target" placeholder="e.g. 1800">
+      </div>
+      <div class="form-group">
+        <label>Platform</label>
+        <select id="goal-platform">
+          <option value="All">All</option>
+          <option value="Kaggle">Kaggle</option>
+          <option value="Khan Academy">Khan Academy</option>
+          <option value="Other">Other</option>
+        </select>
       </div>
     </div>
     <button class="btn btn-primary" onclick="addGoal()">Add goal</button>
@@ -498,17 +507,19 @@ async function deleteSession(id) {
 async function addGoal() {
   const name = document.getElementById('goal-name').value.trim();
   const target = parseInt(document.getElementById('goal-target').value);
+  const platform = document.getElementById('goal-platform').value;
   if(!name || !target) { alert('Enter a name and target.'); return; }
   try {
     const r = await fetch(`${SB_URL}/rest/v1/goals`, {
       method: 'POST', headers: { ...H, 'Prefer': 'return=representation' },
-      body: JSON.stringify({ name, target })
+      body: JSON.stringify({ name, target, platform })
     });
     if(!r.ok) throw new Error(await r.text());
     const [g] = await r.json();
     goals.unshift(g);
     document.getElementById('goal-name').value = '';
     document.getElementById('goal-target').value = '';
+    document.getElementById('goal-platform').value = 'All';
     renderGoals(); toast('Goal added');
   } catch(e) { alert('Failed: ' + e.message); }
 }
@@ -606,14 +617,17 @@ function renderHistory() {
 }
 
 function renderGoals() {
-  const total = sessions.reduce((a,s)=>a+s.duration,0);
   const el = document.getElementById('goals-list');
   if(!goals.length) { el.innerHTML = '<div class="empty" style="padding:20px 0;">No goals yet.</div>'; return; }
   el.innerHTML = goals.map(g => {
+    const plat = g.platform || 'All';
+    const filtered = plat === 'All' ? sessions : sessions.filter(s => s.platform === plat);
+    const total = filtered.reduce((a,s)=>a+s.duration,0);
     const pct = Math.min(Math.round((total/g.target)*100), 100);
+    const platLabel = plat !== 'All' ? `<span style="font-size:11px;color:var(--text3);margin-left:6px;">${plat}</span>` : '';
     return `<div class="goal-card">
       <div class="goal-header">
-        <span class="goal-name">${g.name}</span>
+        <span class="goal-name">${g.name}${platLabel}</span>
         <button class="del-btn" onclick="deleteGoal(${g.id})" aria-label="Delete goal">×</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
