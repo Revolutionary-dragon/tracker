@@ -27,6 +27,8 @@
     --kaggle-dim: #20BEFF15;
     --khan: #14BF96;
     --khan-dim: #14BF9615;
+    --mit: #A31F34;
+    --mit-dim: #A31F3415;
     --radius: 10px;
     --radius-sm: 6px;
     --mono: 'JetBrains Mono', monospace;
@@ -209,6 +211,7 @@
   }
   .badge-kaggle { background: var(--kaggle-dim); color: var(--kaggle); border: 1px solid var(--kaggle)30; }
   .badge-khan { background: var(--khan-dim); color: var(--khan); border: 1px solid var(--khan)30; }
+  .badge-mit { background: var(--mit-dim); color: var(--mit); border: 1px solid var(--mit)30; }
   .badge-other { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
   .session-topic { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
   .session-meta { font-size: 11px; color: var(--text3); }
@@ -313,6 +316,7 @@
         <select id="platform">
           <option value="Kaggle">Kaggle</option>
           <option value="Khan Academy">Khan Academy</option>
+          <option value="MIT OCW">MIT OCW</option>
           <option value="Other">Other</option>
         </select>
       </div>
@@ -363,6 +367,26 @@
 <div id="page-goals" class="page">
   <div style="height:20px;"></div>
   <div id="goals-list"></div>
+  <div class="add-goal-form" style="margin-bottom:10px;">
+    <div class="section-label">Quick add: MIT OCW course</div>
+    <div class="form-row single" style="margin-top:10px;">
+      <div class="form-group">
+        <label>Course name</label>
+        <input type="text" id="mit-course-name" placeholder="e.g. 6.0002">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label># of sessions</label>
+        <input type="number" id="mit-session-count" placeholder="e.g. 12">
+      </div>
+      <div class="form-group">
+        <label>Min per session</label>
+        <input type="number" id="mit-min-per-session" placeholder="60" value="60">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="quickAddMITGoal()">Add course goal</button>
+  </div>
   <div class="add-goal-form">
     <div class="section-label">Add a goal</div>
     <div class="form-row single" style="margin-top:10px;">
@@ -382,6 +406,7 @@
           <option value="All">All</option>
           <option value="Kaggle">Kaggle</option>
           <option value="Khan Academy">Khan Academy</option>
+          <option value="MIT OCW">MIT OCW</option>
           <option value="Other">Other</option>
         </select>
       </div>
@@ -524,6 +549,26 @@ async function addGoal() {
   } catch(e) { alert('Failed: ' + e.message); }
 }
 
+async function quickAddMITGoal() {
+  const course = document.getElementById('mit-course-name').value.trim();
+  const sessions = parseInt(document.getElementById('mit-session-count').value);
+  const perSession = parseInt(document.getElementById('mit-min-per-session').value) || 60;
+  if(!course || !sessions) { alert('Enter a course name and session count.'); return; }
+  const target = sessions * perSession;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/goals`, {
+      method: 'POST', headers: { ...H, 'Prefer': 'return=representation' },
+      body: JSON.stringify({ name: `Finish ${course}`, target, platform: 'MIT OCW' })
+    });
+    if(!r.ok) throw new Error(await r.text());
+    const [g] = await r.json();
+    goals.unshift(g);
+    document.getElementById('mit-course-name').value = '';
+    document.getElementById('mit-session-count').value = '';
+    renderGoals(); toast('Course goal added');
+  } catch(e) { alert('Failed: ' + e.message); }
+}
+
 async function deleteGoal(id) {
   try {
     await fetch(`${SB_URL}/rest/v1/goals?id=eq.${id}`, { method: 'DELETE', headers: H });
@@ -574,7 +619,7 @@ function renderHistory() {
   if(!sessions.length) { el.innerHTML = '<div class="empty">No sessions yet. Log your first one.</div>'; }
   else {
     el.innerHTML = sessions.slice(0,50).map(s => {
-      const bc = s.platform==='Kaggle'?'badge-kaggle':s.platform==='Khan Academy'?'badge-khan':'badge-other';
+      const bc = s.platform==='Kaggle'?'badge-kaggle':s.platform==='Khan Academy'?'badge-khan':s.platform==='MIT OCW'?'badge-mit':'badge-other';
       const score = s.score!=null ? ` · ${s.score}%` : '';
       const energy = s.energy ? ` · ${s.energy.charAt(0).toUpperCase()+s.energy.slice(1)}` : '';
       return `<div class="session-card">
